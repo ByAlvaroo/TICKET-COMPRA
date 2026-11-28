@@ -23,7 +23,17 @@ const BADGE = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" heig
 const STORES = {
   mercadona: { id: 'mercadona', name: 'Mercadona', color: '#00843f', light: '#e4f3ea', catalog: 'catalog/mercadona.json', custom: 'que no está en Mercadona' }
 };
-const SOON = ['Consum', 'Lidl', 'Carrefour'];
+// Tiendas o listas propias (las crea el usuario desde el inicio; usan el catálogo de Mercadona para buscar productos)
+const COLORS = ['#00843f', '#c1121f', '#1d4ed8', '#7c3aed', '#d97706', '#0f766e', '#db2777', '#334155'];
+function storeOf(id, d) {
+  if (STORES[id]) return { ...STORES[id], builtin: true, catSrc: id };
+  const c = ((d || view()).stores || []).find(x => x.id === id);
+  if (!c) return null;
+  const col = /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : '#334155';
+  return { id: c.id, name: c.name || 'Mi lista', color: col, light: col + '1f', catalog: STORES.mercadona.catalog, catSrc: 'mercadona', custom: 'a mano', builtin: false };
+}
+const allStores = d => [...Object.keys(STORES).map(k => storeOf(k, d)), ...(d.stores || []).map(x => storeOf(x.id, d)).filter(Boolean)];
+const badgeFor = S => S.builtin ? BADGE : `<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="currentColor"/><text x="24" y="33" text-anchor="middle" font-family="Archivo, Arial, sans-serif" font-weight="900" font-size="26" fill="#fff">${esc((S.name.trim()[0] || '?').toUpperCase())}</text></svg>`;
 
 // Iconos de categoría (por palabras del nombre)
 const CAT_ICONS = [
@@ -90,12 +100,16 @@ const OPS = {
       if (ch) touch(t);
     });
   },
-  setSetting: (d, k, v) => { d.settings = d.settings || {}; d.settings[k] = v; }
+  setSetting: (d, k, v) => { d.settings = d.settings || {}; d.settings[k] = v; },
+  addStore: (d, st) => { d.stores = d.stores || []; if (!d.stores.some(x => x.id === st.id)) d.stores.push(clone(st)); },
+  editStore: (d, id, f) => { const st = (d.stores || []).find(x => x.id === id); if (st) Object.assign(st, f); },
+  delStore: (d, id) => { d.stores = (d.stores || []).filter(x => x.id !== id); d.tickets = d.tickets.filter(t => t.store !== id); }
 };
 const applyOp = (d, op) => { try { OPS[op.t] && OPS[op.t](d, ...op.a); } catch {} return d; };
 function normalizeDoc(d) {
   if (!d || !Array.isArray(d.tickets)) d = emptyDoc();
   d.settings = Object.assign({ autodel: 24 }, d.settings || {});
+  d.stores = Array.isArray(d.stores) ? d.stores : [];
   d.tickets.forEach(t => { t.store = t.store || 'mercadona'; t.items = Array.isArray(t.items) ? t.items : []; });
   return d;
 }
@@ -224,8 +238,10 @@ setInterval(checkPurge, 60000);
 
 /* ---------------- catálogo ---------------- */
 const catalogs = {};   // store -> { data, byId, list, catOrder, state }
-async function loadCatalog(store) {
-  const S = STORES[store]; if (!S) return;
+const catOf = id => { const S = storeOf(id); return S ? catalogs[S.catSrc] : null; };
+async function loadCatalog(storeId) {
+  const S = storeOf(storeId); if (!S) return;
+  const store = S.catSrc;
   if (catalogs[store] && catalogs[store].state !== 'error') return;
   catalogs[store] = { state: 'loading' };
   renderCatalog(true);
@@ -264,7 +280,7 @@ const storeTickets = (d, s) => d.tickets.filter(t => t.store === s).sort((a, b) 
 
 // Agrupa los productos del ticket: fijos arriba, luego por categoría (orden de la tienda), luego "Otros"
 function groupItems(t) {
-  const cat = catalogs[t.store];
+  const cat = catOf(t.store);
   const order = cat && cat.catOrder;
   const favs = t.items.filter(i => i.fav);
   const rest = t.items.filter(i => !i.fav);
@@ -312,8 +328,10 @@ function openStore(store, pane) {
   $('#searchInput').value = '';
 }
 $('#backBtn').onclick = () => {
-  if (ui.view === 'store' && (ui.cat || ui.q)) { history.length > 1 ? history.back() : go({ cat: null, sub: null, q: '' }); }
-  else if (ui.view === 'store') { history.length > 1 ? history.back() : go({ view: 'home' }, false); }
+  const rs = () => history.replaceState({ ui: { ...ui } }, '', location.hash || location.pathname);
+  if (ui.view === 'store' && ui.pane === 'cat' && ui.q) { $('#searchInput').value = ''; go({ q: '' }, false); rs(); }
+  else if (ui.view === 'store' && ui.pane === 'cat' && ui.cat) { go({ cat: null, sub: null }, false); rs(); }
+  else if (ui.view === 'store') { $('#searchInput').value = ''; go({ view: 'home', cat: null, q: '' }, false); history.pushState({ ui: { ...ui } }, '', location.pathname); }
 };
 
 /* ---------------- render general ---------------- */
@@ -325,7 +343,8 @@ const PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
 
 function render() {
   const d = view();
-  const S = STORES[ui.store];
+  if (ui.view === 'store' && !storeOf(ui.store, d)) ui.view = 'home';
+  const S = ui.view === 'store' ? storeOf(ui.store, d) : null;
   document.body.dataset.view = ui.view;
   document.body.dataset.pane = ui.pane;
   document.body.style.setProperty('--store', S ? S.color : '#1d1b20');
@@ -336,7 +355,7 @@ function render() {
   $('#brandText').textContent = S && ui.view === 'store' ? S.name : 'ByTicket';
   $('#brandIcon').hidden = !!(S && ui.view === 'store');
   let sb = $('#brand .store-badge');
-  if (S && ui.view === 'store') { if (!sb) { sb = el('span', 'store-badge'); sb.innerHTML = BADGE; $('#brand').prepend(sb); } }
+  if (S && ui.view === 'store') { if (!sb) { sb = el('span', 'store-badge'); $('#brand').prepend(sb); } if (sb.dataset.k !== S.id + S.name + S.color) { sb.dataset.k = S.id + S.name + S.color; sb.innerHTML = badgeFor(S); } }
   else if (sb) sb.remove();
 
   const m = mode();
@@ -356,25 +375,67 @@ function showBanner(text, btn, fn) {
 
 function renderHome(d) {
   const box = $('#stores'); box.textContent = '';
-  Object.values(STORES).forEach(S => {
+  const ro = mode() === 'ro';
+  allStores(d).forEach(S => {
     const ts = storeTickets(d, S.id);
     const left = ts.reduce((a, t) => a + t.items.filter(i => !i.done).length, 0);
-    const b = el('button', 'store-card'); b.type = 'button';
+    const b = el('div', 'store-card'); b.tabIndex = 0; b.setAttribute('role', 'button');
     b.style.setProperty('--c', S.color); b.style.setProperty('--cl', S.light);
-    b.innerHTML = `<span class="sc-badge">${BADGE}</span><span class="sc-name"></span><span class="sc-meta"></span><span class="sc-go">${CHEV_R}</span>`;
+    b.innerHTML = `<span class="sc-badge">${badgeFor(S)}</span><span class="sc-name"></span><span class="sc-meta"></span><span class="sc-go">${CHEV_R}</span>`;
     b.querySelector('.sc-name').textContent = S.name;
     b.querySelector('.sc-meta').textContent = ts.length ? `${ts.length} ${ts.length === 1 ? 'ticket' : 'tickets'} · ${left} por comprar` : 'Empieza tu primera lista';
+    if (!S.builtin && !ro) {
+      const e = el('button', 'sc-edit'); e.type = 'button'; e.setAttribute('aria-label', 'Editar ' + S.name);
+      e.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg>';
+      e.onclick = ev => { ev.stopPropagation(); openStoreDlg(S); };
+      b.append(e);
+    }
     b.onclick = () => openStore(S.id);
+    b.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openStore(S.id); } };
     box.append(b);
   });
-  const soon = el('div', 'store-card soon');
-  soon.innerHTML = '<span class="sc-badge">+</span><span class="sc-name">Más comercios</span><span class="sc-meta"></span>';
-  soon.querySelector('.sc-meta').textContent = SOON.join(', ') + '… próximamente';
-  box.append(soon);
+  if (!ro) {
+    const add = el('button', 'store-card add'); add.type = 'button';
+    add.innerHTML = `<span class="sc-badge">${PLUS}</span><span class="sc-name">Nueva tienda o lista</span><span class="sc-meta">Ponle el nombre que quieras: mercado, farmacia, fiesta…</span>`;
+    add.onclick = () => openStoreDlg(null);
+    box.append(add);
+  }
 }
 
+/* ---------------- tiendas propias ---------------- */
+let editingStore = null;
+function openStoreDlg(S) {
+  editingStore = S ? S.id : null;
+  const f = $('#storeForm');
+  $('#storeDlgTitle').textContent = S ? 'Editar tienda' : 'Nueva tienda o lista';
+  f.sname.value = S ? S.name : '';
+  const col = S ? S.color : COLORS[(view().stores.length + 1) % COLORS.length];
+  $('#swatches').innerHTML = COLORS.map(c => `<label class="sw" style="--c:${c}"><input type="radio" name="scolor" value="${c}"${c === col ? ' checked' : ''} aria-label="Color ${c}"><span></span></label>`).join('');
+  $('#storeDel').hidden = !S;
+  $('#storeDlg').showModal();
+  if (!touchDev()) f.sname.focus();
+}
+$('#storeForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target;
+  const name = f.sname.value.trim().slice(0, 30) || 'Mi lista';
+  const color = (f.querySelector('input[name=scolor]:checked') || {}).value || COLORS[7];
+  $('#storeDlg').close();
+  if (editingStore) { mutate('editStore', editingStore, { name, color }); return; }
+  const st = { id: uid('s'), name, color, created: Date.now() };
+  mutate('addStore', st);
+  openStore(st.id);
+});
+$('#storeDel').onclick = () => {
+  const S = editingStore && storeOf(editingStore); if (!S) return;
+  $('#storeDlg').close();
+  const n = storeTickets(view(), S.id).length;
+  askConfirm(`¿Eliminar «${S.name}»?`, n ? `Se borrarán también sus ${n} ticket(s) en todos tus dispositivos.` : 'Se borrará en todos tus dispositivos.', 'Eliminar', () => { mutate('delStore', S.id); toast('Tienda eliminada'); });
+};
+
 function renderStore(d) {
-  const S = STORES[ui.store]; if (!S) return;
+  const S = storeOf(ui.store, d); if (!S) { ui.view = 'home'; renderHome(d); return; }
+  $('#searchInput').placeholder = S.builtin ? 'Buscar productos' : 'Buscar en el catálogo';
   const tickets = storeTickets(d, ui.store);
   if (!tickets.some(t => t.id === current)) current = tickets.length ? tickets[tickets.length - 1].id : null;
   LS.set('ts.cur', current);
@@ -418,7 +479,7 @@ function renderStore(d) {
 let catKey = '';
 function renderCatalog(force) {
   if (ui.view !== 'store') return;
-  const C = catalogs[ui.store];
+  const C = catOf(ui.store);
   const key = [ui.store, ui.cat, ui.q, C && C.state].join('|');
   if (!force && key === catKey) return;
   catKey = key;
@@ -498,11 +559,11 @@ $('#catBody').addEventListener('click', e => {
   const cb = e.target.closest('[data-cat]');
   if (cb) { go({ cat: cb.dataset.cat, sub: null }); return; }
   if (e.target.closest('[data-catupdate]')) { triggerCatalogUpdate(); return; }
-  if (e.target.closest('[data-catretry]')) { delete catalogs[ui.store]; loadCatalog(ui.store); return; }
+  if (e.target.closest('[data-catretry]')) { delete catalogs[storeOf(ui.store).catSrc]; loadCatalog(ui.store); return; }
   const st = e.target.closest('[data-step]');
   const li = e.target.closest('.prod');
   if (!li) return;
-  const C = catalogs[ui.store]; const p = C && C.byId.get(li.dataset.pid); if (!p) return;
+  const C = catOf(ui.store); const p = C && C.byId.get(li.dataset.pid); if (!p) return;
   const delta = st ? Number(st.dataset.step) : 1;
   if (!st && li.classList.contains('in')) return; // tocar la fila ya añadida no hace nada
   changeProduct(p, delta);
@@ -548,7 +609,8 @@ $('#searchInput').addEventListener('input', e => {
 });
 $('#bottomNav').addEventListener('click', e => {
   const b = e.target.closest('[data-pane]'); if (!b || b.dataset.pane === ui.pane) return;
-  go({ pane: b.dataset.pane });
+  go({ pane: b.dataset.pane }, false);
+  history.replaceState({ ui: { ...ui } }, '', location.hash || location.pathname);
 });
 
 /* ---------------- ticket ---------------- */
@@ -584,6 +646,7 @@ function renderTicket(t, S) {
   const k = n => tk.querySelector(`[data-k=${n}]`);
   const s = stats(t);
   tk.querySelector('.t-sname').textContent = S.name.toUpperCase();
+  const tb = tk.querySelector('.t-badge'); if (tb.dataset.k !== S.name + S.color) { tb.dataset.k = S.name + S.color; tb.innerHTML = badgeFor(S); }
   $('#printerName').textContent = `${S.name} · ${t.name || 'Ticket'}`;
   k('place').textContent = t.place || 'Hecho en casa';
   k('no').textContent = 'Ticket Nº ' + ticketNo(t);
@@ -644,7 +707,7 @@ function renderTicket(t, S) {
 // Botón "+" para productos propios
 function renderAddOwn(open) {
   const box = $('#ticket [data-k=addown]'); if (!box) return;
-  const S = STORES[ui.store] || { custom: '' };
+  const S = storeOf(ui.store) || { custom: '' };
   if (!open) {
     box.innerHTML = `<button type="button" class="own-btn">${PLUS}<span>Añadir producto ${esc(S.custom)}</span></button>`;
   } else {
@@ -825,7 +888,7 @@ function openSettings() {
   $('#settingsDlg').showModal();
 }
 $('#settingsBtn').onclick = openSettings;
-$('#syncBtn').onclick = () => { if (mode() === 'local') openSettings(); else { pending.length ? flush() : pull(false); toast(syncMsg || 'Sincronizando…'); } };
+$('#syncBtn').onclick = () => { if (mode() === 'local') openSettings(); else { pending.length ? flush() : pull(false); toast(syncMsg || 'Sincronizando…'); if (/token|repositorio|permiso/i.test(syncMsg)) openSettings(); } };
 $('#forgetBtn').onclick = () => { $('#settingsForm').token.value = ''; };
 $('#catUpdateBtn').onclick = triggerCatalogUpdate;
 $('#settingsForm').addEventListener('submit', async e => {
@@ -925,8 +988,8 @@ const loadImg = src => new Promise(res => { if (!src) return res(null); const i 
 async function downloadImage(t) {
   toast('Imprimiendo imagen…');
   try { await Promise.all(['500 15px "IBM Plex Mono"', '600 15px "IBM Plex Mono"', '850 30px "Archivo"'].map(f => document.fonts.load(f))); } catch {}
-  const S = STORES[t.store] || STORES.mercadona;
-  const badge = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(BADGE.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" color="${S.color}" `)));
+  const S = storeOf(t.store) || storeOf('mercadona');
+  const badge = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(badgeFor(S).replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" color="${S.color}" `)));
   const imgs = new Map(await Promise.all(t.items.map(async i => [i.id, await loadImg(safeImg(i.t))])));
   let canvas = drawTicket(t, S, badge, imgs);
   let blob = await new Promise(r => { try { canvas.toBlob(r, 'image/png'); } catch { r(null); } });
@@ -1073,11 +1136,9 @@ if (mode() === 'local') {
 
 /* ---------------- service worker ---------------- */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  navigator.serviceWorker.register('sw.js').then(reg => {
-    reg.addEventListener('updatefound', () => {
-      const nw = reg.installing;
-      nw && nw.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) toast('Nueva versión disponible: cierra y vuelve a abrir la app'); });
-    });
-  }).catch(() => {});
+  // Si había una versión antigua controlando la página, recarga una vez con la nueva
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloaded) return; reloaded = true; location.reload(); });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => {});
 }
 }

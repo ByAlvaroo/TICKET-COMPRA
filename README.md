@@ -6,7 +6,7 @@ Listas de la compra con forma de ticket, **por comercio** (de momento Mercadona)
 
 ## Qué hace
 
-- **Inicio:** eliges comercio (Mercadona; más comercios próximamente).
+- **Inicio:** eliges comercio (Mercadona) o creas **tu propia tienda o lista** con «+ Nueva tienda o lista»: le pones el nombre que quieras (mercado, farmacia…) y un color. Se crea en blanco y puedes añadir productos del catálogo o a mano. Con el lápiz de su tarjeta la renombras o la eliminas.
 - **Categorías y buscador:** todas las categorías y productos de Mercadona, con foto. Pulsa **+** para añadirlo y ajusta la cantidad con las flechas ‹ ›.
 - **Ticket con estilo Mercadona:** verde, agrupado por categorías en el orden de la tienda.
 - **Fijos ⭐:** toca la **foto** de un producto en el ticket. Queda con marco dorado, siempre arriba y **nunca se borra** (los de todas las semanas).
@@ -54,7 +54,7 @@ Los tickets se guardan en `tickets.json`, en la rama `datos` de tu repo. Sin tok
 
 | Archivo | Qué es |
 |---|---|
-| `index.html`, `styles.css`, `app.js` | La app |
+| `index.html`, `byticket.css`, `byticket.js` | La app |
 | `manifest.webmanifest`, `sw.js`, `icons/` | App instalable y sin conexión |
 | `qr.js` | Generador de QR (Kazuhiko Arase, MIT) |
 | `scripts/actualizar-catalogo.mjs` | Descarga el catálogo de Mercadona |

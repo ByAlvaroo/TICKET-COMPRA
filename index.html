@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="byticket.css?v=5">
 </head>
 <body data-view="home">
 <header class="top">
@@ -147,6 +147,22 @@
   </form>
 </dialog>
 
+<!-- Diálogo: tienda o lista propia -->
+<dialog id="storeDlg">
+  <form method="dialog" id="storeForm">
+    <h3 id="storeDlgTitle">Nueva tienda o lista</h3>
+    <label>Nombre<input name="sname" maxlength="30" required placeholder="Mercado, Farmacia, Cumpleaños…"></label>
+    <div class="swl">Color<div class="swatches" id="swatches"></div></div>
+    <p class="hint">Se crea en blanco. Podrás añadir productos del catálogo con el buscador y las categorías, o escribirlos a mano con el <b>+</b> del ticket.</p>
+    <div class="dlg-btns">
+      <button type="button" id="storeDel" class="ghost">Eliminar tienda</button>
+      <span class="sp"></span>
+      <button value="cancel" type="button" data-close>Cancelar</button>
+      <button value="ok" class="primary">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Diálogo: confirmar -->
 <dialog id="confirmDlg">
   <form method="dialog" id="confirmForm">
@@ -231,7 +247,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="qr.js"></script>
-<script src="app.js"></script>
+<script src="qr.js?v=4"></script>
+<script src="byticket.js?v=5"></script>
 </body>
 </html>

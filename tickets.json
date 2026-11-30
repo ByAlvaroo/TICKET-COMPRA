@@ -7,19 +7,20 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796043128465,
+   "updated": 1796043136887,
    "items": [
     {
      "id": "p4241",
      "pid": "4241",
      "text": "Aceite de oliva 0,4º Hacendado",
      "qty": 1,
-     "done": false,
+     "done": true,
      "cat": "12",
      "cn": "Aceite, especias y salsas",
      "t": "https://prod-mercadona.imgix.net/images/3b8cde7b3cb069ee0316029012cf8562.jpg?fit=crop&h=200&w=200",
      "pk": "Garrafa",
-     "pr": 16.25
+     "pr": 16.25,
+     "doneAt": 1796043136282
     }
    ],
    "store": "mercadona"
@@ -29,5 +30,9 @@
   "autodel": 24
  },
  "stores": [],
- "history": {}
+ "history": {
+  "mercadona": {
+   "2026-11-30": 16.25
+  }
+ }
 }

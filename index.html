@@ -16,11 +16,12 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="byticket.css?v=5">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="byticket.css?v=6">
 </head>
 <body data-view="home">
-<header class="top">
+<div class="bgfx" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="b4"></i></div>
+<header class="top glass">
   <button class="icon back" id="backBtn" type="button" aria-label="Atrás" hidden>
     <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
   </button>
@@ -28,6 +29,7 @@
     <img src="icons/icon.svg" alt="" width="34" height="34" id="brandIcon">
     <span id="brandText">ByTicket</span>
   </div>
+  <div class="seg desk" id="sideSeg" hidden><button type="button" data-side="ticket" aria-current="true">Ticket</button><button type="button" data-side="resumen">Resumen</button></div>
   <button class="sync" id="syncBtn" type="button" title="Estado de sincronización"><i></i><span id="syncText">Cargando…</span></button>
   <button class="icon desk" id="installBtn" type="button" aria-label="Instalar la app" title="Instalar la app" hidden>
     <svg viewBox="0 0 24 24"><path d="M12 3v11m0 0-4-4m4 4 4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
@@ -54,7 +56,7 @@
 
   <div class="store-grid">
     <!-- Catálogo -->
-    <section class="catalog" id="catalog">
+    <section class="catalog glass" id="catalog">
       <div class="search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
         <input id="searchInput" type="search" placeholder="Buscar productos" autocomplete="off" enterkeyhint="search" aria-label="Buscar productos">
@@ -69,20 +71,10 @@
 
     <!-- Ticket -->
     <section class="ticket-col" id="ticketCol">
-      <div class="printer" id="printer">
-        <div class="printer-body">
-          <div class="printer-top">
-            <span class="led" id="led"></span>
-            <span class="printer-label" id="printerLabel">Imprimiendo</span>
-          </div>
-          <div class="printer-name" id="printerName"></div>
-          <div class="slot"></div>
-        </div>
-        <div class="paper-wrap">
-          <article class="ticket" id="ticket"></article>
-        </div>
-        <p class="tip">Toca la foto para fijar ⭐ · toca el producto para tacharlo<span class="mob"> · desliza a la izquierda para borrar</span></p>
+      <div class="frame glass" id="printer">
+        <article class="ticket" id="ticket"></article>
       </div>
+      <p class="tip">Toca el círculo para marcar · la foto para fijar ⭐ · el precio para cambiar la cantidad<span class="mob"> · desliza a la izquierda para borrar</span></p>
 
       <div class="actions desk" id="actions">
         <button type="button" data-act="download"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>Descargar imagen</button>
@@ -91,6 +83,8 @@
         <button type="button" data-act="clear"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>Quitar tachados</button>
         <button type="button" data-act="delete" class="danger"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>Eliminar</button>
       </div>
+
+      <section class="resumen" id="resumen" hidden></section>
 
       <div class="empty" id="empty" hidden>
         <svg viewBox="0 0 120 150" aria-hidden="true"><path d="M20 8h80v128l-10-7-10 7-10-7-10 7-10-7-10 7-10-7-10 7z" fill="#fff" stroke="#29262b" stroke-width="3"/><path d="M36 40h48M36 60h48M36 80h30" stroke="#c9c3c8" stroke-width="6" stroke-linecap="round"/></svg>
@@ -102,9 +96,10 @@
   </div>
 
   <!-- Navegación inferior (móvil) -->
-  <nav class="bottom-nav mob" id="bottomNav">
+  <nav class="bottom-nav glass mob" id="bottomNav">
     <button type="button" data-pane="cat" aria-current="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>Categorías</button>
     <button type="button" data-pane="ticket"><span class="nb-ico"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h3"/></svg><b id="navCount"></b></span>Mi ticket</button>
+    <button type="button" data-pane="resumen"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumen</button>
   </nav>
 </main>
 
@@ -248,6 +243,6 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="qr.js?v=4"></script>
-<script src="byticket.js?v=5"></script>
+<script src="byticket.js?v=6"></script>
 </body>
 </html>

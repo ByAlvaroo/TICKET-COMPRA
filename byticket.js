@@ -64,7 +64,7 @@ let sha = null, etag = null;
 let pending = [];
 let flushing = false, flushTimer = null, loaded = false, offline = false;
 let current = LS.get('ts.cur', null);         // ticket abierto
-const ui = { view: 'home', store: null, pane: 'cat', cat: null, sub: null, q: '' };
+const ui = { view: 'home', store: null, pane: 'cat', side: 'ticket', cat: null, sub: null, q: '' };
 const seen = new Set();
 
 /* ---------------- operaciones (serializables) ---------------- */
@@ -101,6 +101,7 @@ const OPS = {
     });
   },
   setSetting: (d, k, v) => { d.settings = d.settings || {}; d.settings[k] = v; },
+  spend: (d, store, wk, amt) => { d.history = d.history || {}; const h = d.history[store] = d.history[store] || {}; h[wk] = Math.max(0, Math.round(((Number(h[wk]) || 0) + amt) * 100) / 100); },
   addStore: (d, st) => { d.stores = d.stores || []; if (!d.stores.some(x => x.id === st.id)) d.stores.push(clone(st)); },
   editStore: (d, id, f) => { const st = (d.stores || []).find(x => x.id === id); if (st) Object.assign(st, f); },
   delStore: (d, id) => { d.stores = (d.stores || []).filter(x => x.id !== id); d.tickets = d.tickets.filter(t => t.store !== id); }
@@ -110,6 +111,7 @@ function normalizeDoc(d) {
   if (!d || !Array.isArray(d.tickets)) d = emptyDoc();
   d.settings = Object.assign({ autodel: 24 }, d.settings || {});
   d.stores = Array.isArray(d.stores) ? d.stores : [];
+  d.history = d.history && typeof d.history === 'object' ? d.history : {};
   d.tickets.forEach(t => { t.store = t.store || 'mercadona'; t.items = Array.isArray(t.items) ? t.items : []; });
   return d;
 }
@@ -276,6 +278,29 @@ const ticketNo = t => String(hash(t.id) % 10000000).padStart(7, '0');
 const baseUrl = () => location.origin + location.pathname;
 const ticketUrl = t => baseUrl() + '#' + t.id;
 const stats = t => { const n = t.items.length, done = t.items.filter(i => i.done).length; return { n, done, units: t.items.reduce((a, i) => a + (i.qty || 1), 0), complete: n > 0 && done === n }; };
+const eur = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',') + ' €';
+const fDay = ts => { const d = new Date(ts); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)} a las ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const weekKey = ts => { const d = new Date(ts); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+const catProd = (it, store) => { const C = catOf(store); return it.pid && C && C.state === 'ok' ? C.byId.get(it.pid) : null; };
+const packOf = (it, store) => { const p = catProd(it, store); return p ? p.p : ''; };
+// precio actual: el del catálogo si está; si no, el que tenía al añadirlo
+function curPrice(it, store) { const p = catProd(it, store); if (p && p.pr) return p.pr; return typeof it.pr === 'number' ? it.pr : null; }
+// diferencia con el precio que tenía al añadirlo (o con el anterior del catálogo)
+function priceDelta(it, store) {
+  const now = curPrice(it, store); if (now == null) return 0;
+  const p = catProd(it, store);
+  let base = typeof it.pr === 'number' ? it.pr : null;
+  if (base == null || Math.abs(now - base) < 0.005) base = p && p.pp ? p.pp : null;
+  if (base == null) return 0;
+  const dl = Math.round((now - base) * 100) / 100;
+  return Math.abs(dl) < 0.005 ? 0 : dl;
+}
+function money(t) {
+  let total = 0, got = 0, priced = 0, done = 0, units = 0;
+  t.items.forEach(i => { const q = i.qty || 1; units += q; if (i.done) done++; const pr = curPrice(i, t.store); if (pr == null) return; priced++; const sm = Math.round(pr * q * 100) / 100; total += sm; if (i.done) got += sm; });
+  total = Math.round(total * 100) / 100; got = Math.round(got * 100) / 100;
+  return { total, got, left: Math.round((total - got) * 100) / 100, priced, n: t.items.length, done, units };
+}
 const storeTickets = (d, s) => d.tickets.filter(t => t.store === s).sort((a, b) => (a.created || 0) - (b.created || 0));
 
 // Agrupa los productos del ticket: fijos arriba, luego por categoría (orden de la tienda), luego "Otros"
@@ -350,6 +375,7 @@ function render() {
   document.body.style.setProperty('--store', S ? S.color : '#1d1b20');
   document.body.style.setProperty('--store-light', S ? S.light : '#eee');
   $('#home').hidden = ui.view !== 'home';
+  if (ui.view !== 'store') $('#sideSeg').hidden = true;
   $('#store').hidden = ui.view !== 'store';
   $('#backBtn').hidden = ui.view === 'home';
   $('#brandText').textContent = S && ui.view === 'store' ? S.name : 'ByTicket';
@@ -463,7 +489,11 @@ function renderStore(d) {
   }
 
   const t = findT(d, current);
-  $('#printer').hidden = !t; $('#actions').hidden = !t;
+  const res = isMobile() ? ui.pane === 'resumen' : ui.side === 'resumen';
+  $('#printer').hidden = !t || res; $('#actions').hidden = !t || res; $('#ticketCol .tip').hidden = !t || res;
+  $('#resumen').hidden = !t || !res;
+  $('#sideSeg').hidden = false;
+  document.querySelectorAll('#sideSeg [data-side]').forEach(b => b.setAttribute('aria-current', b.dataset.side === ui.side));
   $('#empty').hidden = !!t || (!loaded && m !== 'local');
   $('#emptyNew').hidden = m === 'ro';
   $('#emptyText').textContent = m === 'ro' ? 'Cuando crees tickets desde un dispositivo con token aparecerán aquí.' : 'Elige productos en las categorías y se creará tu ticket automáticamente.';
@@ -471,7 +501,8 @@ function renderStore(d) {
   const left = t ? t.items.filter(i => !i.done).length : 0;
   $('#navCount').textContent = left ? String(left) : '';
   document.querySelectorAll('#bottomNav [data-pane]').forEach(b => b.setAttribute('aria-current', b.dataset.pane === ui.pane));
-  if (t) renderTicket(t, S);
+  if (t && !res) renderTicket(t, S);
+  if (t && res) renderResumen(t, S, d);
   updateSteppers(t);
 }
 
@@ -512,7 +543,7 @@ function prodRow(p) {
   const img = safeImg(p.t);
   return `<li class="prod" data-pid="${esc(p.id)}">
     <span class="pimg">${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : catIcon(p.cn)}</span>
-    <span class="pinfo"><span class="pn">${esc(p.n)}</span><span class="pp">${esc(p.p || '')}</span></span>
+    <span class="pinfo"><span class="pn">${esc(p.n)}</span><span class="pmeta"><span class="pp">${esc(p.p || '')}</span>${p.pr ? `<span class="price">${eur(p.pr)}</span>` : ''}${p.rf && p.ru ? `<span class="pref">${eur(p.rf)}/${esc(p.ru)}</span>` : ''}${p.pp && p.pr && p.pp !== p.pr ? `<span class="delta ${p.pr > p.pp ? 'up' : 'down'}">${p.pr > p.pp ? '▲' : '▼'} ${eur(Math.abs(p.pr - p.pp))}</span>` : ''}</span></span>
     <span class="pctl"></span></li>`;
 }
 
@@ -584,7 +615,8 @@ function changeProduct(p, delta) {
   const iid = 'p' + p.id;
   const cur = t.items.find(i => i.id === iid);
   const q = (cur ? cur.qty : 0) + delta;
-  const item = { id: iid, pid: p.id, text: p.n, qty: 1, done: false, cat: p.cat, cn: p.cn, t: safeImg(p.t) };
+  const item = { id: iid, pid: p.id, text: p.n, qty: 1, done: false, cat: p.cat, cn: p.cn, t: safeImg(p.t), pk: p.p || '' };
+  if (p.pr) item.pr = p.pr;
   buzz(delta > 0 ? 8 : 5);
   mutate('setQty', tid, iid, Math.min(99, q), item);
 }
@@ -607,6 +639,11 @@ $('#searchInput').addEventListener('input', e => {
     render();
   }, 140);
 });
+$('#sideSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-side]'); if (!b || b.dataset.side === ui.side) return;
+  ui.side = b.dataset.side; closeQty(); render();
+});
+matchMedia('(max-width: 899px)').addEventListener('change', () => { if (ui.view === 'store') { if (!isMobile() && ui.pane === 'resumen') ui.side = 'resumen'; if (isMobile() && ui.side === 'resumen' && ui.pane !== 'cat') ui.pane = 'resumen'; render(); } });
 $('#bottomNav').addEventListener('click', e => {
   const b = e.target.closest('[data-pane]'); if (!b || b.dataset.pane === ui.pane) return;
   go({ pane: b.dataset.pane }, false);
@@ -615,56 +652,59 @@ $('#bottomNav').addEventListener('click', e => {
 
 /* ---------------- ticket ---------------- */
 let builtFor = null, lastTab = null;
+const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function renderTicket(t, S) {
   const tk = $('#ticket');
   if (builtFor !== t.id) {
     builtFor = t.id;
     tk.innerHTML = `
-      <div class="t-store"><span class="t-badge">${BADGE}</span><span class="t-sname"></span></div>
-      <div class="t-head"><div>Lista de la compra</div><div data-k="place"></div><div data-k="no"></div></div>
-      <div style="text-align:center"><div class="t-name" data-k="name"></div></div>
-      <div class="t-date" data-k="date"></div>
-      <hr class="dash">
+      <div class="tk-head"><span class="t-badge"></span><div class="tk-id"><div class="tk-store t-sname"></div><div class="tk-sub" data-k="place"></div></div><div class="tk-no"><span data-k="no"></span><br><span data-k="date"></span></div></div>
+      <div class="tk-name"><h2 data-k="name"></h2><span data-k="count"></span></div>
+      <div class="chips">
+        <div class="chip"><small>En el carro</small><b data-k="got"></b></div>
+        <div class="chip"><small>Falta</small><b data-k="left"></b></div>
+        <div class="chip main"><small>Total estimado</small><b data-k="total"></b></div>
+      </div>
+      <div class="progress"><i data-k="bar"></i></div>
+      <div class="plabel"><span data-k="pdone"></span><span data-k="ppct"></span></div>
       <ul class="items" data-k="items"></ul>
       <div class="no-items" data-k="none">Ticket vacío · elige productos en las categorías</div>
       <div class="add-own" data-k="addown"></div>
-      <hr class="dash">
-      <div class="row total"><span>TOTAL:</span><span data-k="total"></span></div>
-      <div class="row"><span>Unidades</span><span data-k="units"></span></div>
-      <div class="row"><span>Cogidos</span><span data-k="done"></span></div>
-      <div class="row"><span>Fijos ⭐</span><span data-k="favs"></span></div>
-      <div class="row"><span>Estado:</span><span data-k="state"></span></div>
-      <div class="row"><span data-k="inv"></span><span data-k="upd"></span></div>
-      <hr class="dash">
+      <div class="totals">
+        <div class="tl"><span>Productos con precio</span><b data-k="priced"></b></div>
+        <div class="tl"><span>Ya en el carro</span><b data-k="got2"></b></div>
+        <div class="tl"><span>Pendiente</span><b data-k="left2"></b></div>
+        <div class="grand"><span>TOTAL ESTIMADO<small>IVA incluido · precios de la tienda online</small></span><b data-k="total2"></b></div>
+      </div>
       <p class="t-note" data-k="note"></p>
-      <div data-k="qr"></div>
-      <a class="t-url" data-k="url"></a>
-      <div class="t-credit">HECHO POR @BYALVARO__</div>`;
+      <div class="foot"><div class="qrbox" data-k="qr"></div><div><p><b>Escanea para abrir esta lista</b> en cualquier dispositivo.<br><span data-k="upd"></span></p><a class="t-url" data-k="url"></a><div class="t-credit">HECHO POR @BYALVARO__</div></div></div>`;
     t.items.forEach(i => seen.add(i.id));
     renderAddOwn(false);
   }
   const k = n => tk.querySelector(`[data-k=${n}]`);
-  const s = stats(t);
+  const set = (n, v) => { const e = k(n); if (e.textContent !== v) e.textContent = v; };
+  const M = money(t);
   tk.querySelector('.t-sname').textContent = S.name.toUpperCase();
   const tb = tk.querySelector('.t-badge'); if (tb.dataset.k !== S.name + S.color) { tb.dataset.k = S.name + S.color; tb.innerHTML = badgeFor(S); }
-  $('#printerName').textContent = `${S.name} · ${t.name || 'Ticket'}`;
-  k('place').textContent = t.place || 'Hecho en casa';
-  k('no').textContent = 'Ticket Nº ' + ticketNo(t);
-  k('name').textContent = t.name || 'Ticket';
-  k('date').textContent = fDate(t.created || Date.now());
-  k('total').textContent = `${s.n} ${s.n === 1 ? 'ARTÍCULO' : 'ARTÍCULOS'}`;
-  k('units').textContent = String(s.units);
-  k('done').textContent = `${s.done} / ${s.n}`;
-  k('favs').textContent = String(t.items.filter(i => i.fav).length);
-  k('state').textContent = s.complete ? 'COMPLETADO' : s.n ? 'PENDIENTE' : 'VACÍO';
-  k('inv').textContent = 'INV. ' + ticketNo(t).slice(1);
-  k('upd').textContent = 'ACT. ' + fTime(t.updated || t.created || Date.now());
-  k('note').textContent = t.note || 'Escanea el código para abrir esta lista en cualquier dispositivo.';
-  k('none').hidden = s.n > 0;
+  set('place', t.place || 'Lista de la compra');
+  set('no', 'TICKET Nº ' + ticketNo(t));
+  set('date', fDate(t.created || Date.now()));
+  set('name', t.name || 'Ticket');
+  set('count', `${M.n} ${M.n === 1 ? 'producto' : 'productos'} · ${M.units} uds.`);
+  set('got', eur(M.got)); set('left', eur(M.left)); set('total', eur(M.total));
+  const pct = M.total > 0 ? Math.round(M.got / M.total * 100) : (M.n ? Math.round(M.done / M.n * 100) : 0);
+  k('bar').style.width = pct + '%';
+  set('pdone', `${M.done} de ${M.n} cogidos`);
+  set('ppct', M.total > 0 ? `${pct} % del gasto` : '');
+  set('priced', String(M.priced)); set('got2', eur(M.got)); set('left2', eur(M.left)); set('total2', eur(M.total));
+  set('note', t.note || ''); k('note').hidden = !t.note;
+  const C = catOf(t.store);
+  set('upd', C && C.state === 'ok' && C.data.updated ? `Precios actualizados el ${fDay(Date.parse(C.data.updated))}.` : 'Sin precios del catálogo todavía.');
+  k('none').hidden = M.n > 0;
   k('addown').hidden = mode() === 'ro';
   const url = ticketUrl(t);
   if (k('qr').dataset.u !== url) { k('qr').innerHTML = qrSvg(url); k('qr').dataset.u = url; }
-  k('url').textContent = url.replace(/^https?:\/\//, ''); k('url').href = url;
+  set('url', url.replace(/^https?:\/\//, '')); k('url').href = url;
 
   // productos agrupados (actualización por claves: no se mueve ni parpadea nada)
   const ul = k('items');
@@ -673,27 +713,41 @@ function renderTicket(t, S) {
   groupItems(t).forEach(g => {
     const hk = 'h:' + g.key;
     let h = old.get(hk);
-    if (!h) { h = el('li', 'grp' + (g.fav ? ' fav' : '')); h.dataset.key = hk; h.innerHTML = '<span class="gi"></span><span class="gn"></span>'; }
-    h.querySelector('.gi').textContent = g.icon; h.querySelector('.gn').textContent = g.name.toUpperCase();
+    if (!h) { h = el('li', 'grp' + (g.fav ? ' fav' : '')); h.dataset.key = hk; h.innerHTML = '<span class="gi"></span><span class="gn"></span><span class="gs"></span>'; }
+    const gsum = g.items.reduce((a, i) => { const p = curPrice(i, t.store); return p == null ? a : a + p * (i.qty || 1); }, 0);
+    h.querySelector('.gi').textContent = g.icon; h.querySelector('.gn').textContent = g.name;
+    h.querySelector('.gs').textContent = gsum > 0 ? eur(gsum) : '';
     want.push(h); old.delete(hk);
     g.items.forEach(it => {
       let li = old.get(it.id);
       if (!li) {
         li = el('li', 'item'); li.dataset.key = it.id; li.dataset.id = it.id; li.tabIndex = 0;
         li.setAttribute('role', 'checkbox');
-        li.innerHTML = `<button type="button" class="ph" aria-label="Fijar producto"></button><span class="txt"><span class="tl"></span></span><button type="button" class="qty" aria-label="Cambiar cantidad"></button><button class="del" type="button" aria-label="Borrar producto">${XSVG}</button>`;
+        li.innerHTML = `<button type="button" class="ph" aria-label="Fijar producto"></button>
+          <div class="info"><span class="nm"><span class="tl"></span></span><span class="meta"><span class="pk"></span><span class="price"></span><span class="delta"></span></span></div>
+          <button type="button" class="qty" aria-label="Cambiar cantidad"><b class="sm"></b><small class="qx"></small></button>
+          <span class="ck" aria-hidden="true">${CHECK}</span>
+          <button class="del" type="button" aria-label="Borrar producto">${XSVG}</button>`;
         if (!seen.has(it.id)) { li.classList.add('new'); li.addEventListener('animationend', () => li.classList.remove('new'), { once: true }); }
         seen.add(it.id);
       }
       old.delete(it.id);
+      const q = it.qty || 1, pr = curPrice(it, t.store), dl = priceDelta(it, t.store);
       const ph = li.querySelector('.ph');
       const img = safeImg(it.t);
       const phKey = (img || '') + '|' + (it.cn || '');
       if (ph.dataset.k !== phKey) { ph.dataset.k = phKey; ph.innerHTML = img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span>${it.cn ? catIcon(it.cn) : '📝'}</span>`; }
       ph.classList.toggle('fav', !!it.fav);
       ph.setAttribute('aria-pressed', !!it.fav);
-      const tx = li.querySelector('.tl'); if (tx.textContent !== it.text) tx.textContent = it.text;
-      const qb = li.querySelector('.qty'); const qv = 'x ' + (it.qty || 1); if (qb.textContent !== qv) qb.textContent = qv;
+      const put = (sel, v) => { const n = li.querySelector(sel); if (n.textContent !== v) n.textContent = v; };
+      put('.tl', it.text);
+      put('.pk', it.pk || packOf(it, t.store) || (it.pid ? '' : 'Añadido a mano'));
+      const pe = li.querySelector('.price');
+      put('.price', pr == null ? 'Sin precio' : eur(pr)); pe.classList.toggle('none', pr == null);
+      const de = li.querySelector('.delta');
+      put('.delta', dl ? `${dl > 0 ? '▲' : '▼'} ${eur(Math.abs(dl))}` : ''); de.hidden = !dl; de.className = 'delta ' + (dl > 0 ? 'up' : 'down');
+      put('.sm', pr == null ? '—' : eur(pr * q));
+      put('.qx', q > 1 ? (pr == null ? `${q} uds.` : `${q} × ${eur(pr)}`) : '1 ud.');
       if (li.classList.contains('done') !== !!it.done) { li.classList.toggle('done', !!it.done); li.setAttribute('aria-checked', !!it.done); }
       li.classList.toggle('isfav', !!it.fav);
       li.querySelector('.del').hidden = mode() === 'ro';
@@ -702,6 +756,37 @@ function renderTicket(t, S) {
   });
   old.forEach(n => n.remove());
   want.forEach((n, i) => { if (ul.children[i] !== n) ul.insertBefore(n, ul.children[i] || null); });
+}
+
+/* ---------------- resumen ---------------- */
+function renderResumen(t, S, d) {
+  const box = $('#resumen');
+  const M = money(t);
+  const priced = t.items.map(i => ({ i, p: curPrice(i, t.store) })).filter(x => x.p != null);
+  const top = priced.slice().sort((a, b) => b.p * (b.i.qty || 1) - a.p * (a.i.qty || 1))[0];
+  const unitsP = priced.reduce((a, x) => a + (x.i.qty || 1), 0);
+  const stats = [
+    ['Total estimado', eur(M.total), `${M.n} productos`],
+    ['En el carro', eur(M.got), M.total > 0 ? `${Math.round(M.got / M.total * 100)} % del gasto` : `${M.done} cogidos`],
+    ['Lo más caro', top ? eur(top.p * (top.i.qty || 1)) : '—', top ? top.i.text : 'Sin precios'],
+    ['Precio medio', unitsP ? eur(M.total / unitsP) : '—', 'por unidad']
+  ];
+  const changes = t.items.map(i => ({ i, dl: priceDelta(i, t.store), p: curPrice(i, t.store) })).filter(x => x.dl);
+  const hist = (d.history && d.history[S.id]) || {};
+  const weeks = [];
+  const mon = new Date(); mon.setHours(12, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  for (let w = 5; w >= 0; w--) { const x = new Date(mon); x.setDate(mon.getDate() - w * 7); const key = weekKey(x.getTime()); weeks.push({ key, label: w === 0 ? 'Esta semana' : `${x.getDate()}/${x.getMonth() + 1}`, v: Number(hist[key]) || 0, now: w === 0 }); }
+  const max = Math.max(1, ...weeks.map(w => w.v));
+  const thumb = i => { const img = safeImg(i.t); return `<span class="rth">${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : (i.cn ? catIcon(i.cn) : '📝')}</span>`; };
+  box.innerHTML = `
+    <div class="rs-head"><small>${esc(S.name)} · ${esc(t.name || 'Ticket')}</small><h2>Lo que cuesta tu compra</h2></div>
+    <div class="rs-stats">${stats.map(([a, b, c]) => `<div class="rs-stat glass"><small>${a}</small><b>${b}</b><span>${esc(c)}</span></div>`).join('')}</div>
+    <div class="rs-card glass"><h3>Cambios de precio</h3><p class="sub">Comparado con el precio que tenía cuando lo añadiste (o con el anterior del catálogo).</p>
+      ${changes.length ? `<div class="rs-changes">${changes.map(x => `<div class="rs-chg">${thumb(x.i)}<div><b>${esc(x.i.text)}</b><small>Antes ${eur(x.p - x.dl)} · ahora ${eur(x.p)}</small></div><span class="delta ${x.dl > 0 ? 'up' : 'down'}">${x.dl > 0 ? '▲' : '▼'} ${eur(Math.abs(x.dl))}</span></div>`).join('')}</div>` : '<p class="rs-empty">Ningún producto de este ticket ha cambiado de precio.</p>'}
+    </div>
+    <div class="rs-card glass"><h3>Gastado por semana</h3><p class="sub">Se suma lo que marcas como cogido en ${esc(S.name)}.</p>
+      <div class="rs-hist">${weeks.map(w => `<div class="hb${w.now ? ' now' : ''}"><b>${w.v ? eur(w.v) : '—'}</b><i style="height:${(w.v / max * 78 + 2).toFixed(1)}%"></i><span>${w.label}</span></div>`).join('')}</div>
+    </div>`;
 }
 
 // Botón "+" para productos propios
@@ -747,11 +832,13 @@ $('#ticket').addEventListener('click', e => {
   if (e.target.closest('.qty')) { openQty(e.target.closest('.qty'), it); return; }
   buzz(it.done ? 6 : 12);
   mutate('setDone', current, it.id, !it.done, Date.now());
+  const pr = curPrice(it, ui.store);
+  if (pr != null) mutate('spend', ui.store, weekKey(Date.now()), (it.done ? -1 : 1) * pr * (it.qty || 1));
   if (!it.done) setTimeout(checkPurge, 300);
 });
 $('#ticket').addEventListener('keydown', e => {
   const li = e.target.closest('.item'); if (!li || e.target !== li) return;
-  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); li.querySelector('.txt').click(); }
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); li.querySelector('.info').click(); }
   if (e.key === 'Delete' || e.key === 'Backspace') mutate('delItem', current, li.dataset.id);
 });
 
@@ -940,8 +1027,6 @@ function setSync(s, detail) {
   $('#syncText').textContent = map[s] || s;
   syncMsg = detail || (s === 'off' ? 'Sin conexión: los cambios se guardan aquí y se subirán al volver' : map[s]);
   btn.title = syncMsg;
-  $('#led').className = 'led' + (s === 'busy' ? ' busy' : s === 'err' || s === 'ro' || s === 'off' ? ' off' : '');
-  $('#printerLabel').textContent = s === 'err' ? 'Error · reintentando' : s === 'off' ? 'Sin conexión · se guarda aquí' : s === 'ro' ? 'Solo lectura' : s === 'busy' ? 'Imprimiendo…' : 'Lista de la compra';
   if (s === 'err' && detail) toast(detail);
 }
 
@@ -1006,107 +1091,116 @@ async function downloadImage(t) {
 }
 
 function drawTicket(t, S, badge, imgs, exactH) {
-  const SC = 2, PW = 460, M = 46, PADX = 30, W = PW + M * 2;
-  const mono = (w, s) => `${w} ${s}px "IBM Plex Mono", ui-monospace, monospace`;
+  const SC = 2, PW = 500, M = 40, PX = 30, W = PW + M * 2;
+  const F = (w, s, fam = 'Inter, "Segoe UI", system-ui, sans-serif') => `${w} ${s}px ${fam}`;
+  const MONO = '"IBM Plex Mono", ui-monospace, monospace';
   const meas = document.createElement('canvas').getContext('2d');
   const wrap = (text, font, max) => {
     meas.font = font; const words = String(text).split(/\s+/); const lines = []; let line = '';
     for (const w of words) { const test = line ? line + ' ' + w : w; if (meas.measureText(test).width <= max || !line) line = test; else { lines.push(line); line = w; } }
-    if (line) lines.push(line);
-    return lines.flatMap(l => { if (meas.measureText(l).width <= max) return [l]; const out = []; let cur = ''; for (const ch of l) { if (meas.measureText(cur + ch).width > max) { out.push(cur); cur = ch; } else cur += ch; } return cur ? [...out, cur] : out; });
+    if (line) lines.push(line); return lines.slice(0, 3);
   };
-  const s = stats(t), inner = PW - PADX * 2, PH = 34, qtyW = 46, txtX = PH + 12, txtW = inner - txtX - qtyW - 8;
+  const Mo = money(t), inner = PW - PX * 2, TH = 40, sumW = 92, ckW = 26, nameX = TH + 14, nameW = inner - nameX - sumW - ckW - 10;
   const groups = groupItems(t);
-  let nameSize = 32, nameLines;
-  const nameFont = sz => `850 ${sz}px "Archivo", system-ui, sans-serif`;
-  do { nameLines = wrap((t.name || 'Ticket').toUpperCase(), nameFont(nameSize), inner - 60); nameSize -= 2; } while (nameLines.length > 1 && nameSize > 20);
-  nameSize += 2;
-  const noteLines = wrap(t.note || 'Escanea el código para abrir esta lista en cualquier dispositivo.', mono(400, 13.5), inner - 10);
-  const url = ticketUrl(t), urlLines = wrap(url.replace(/^https?:\/\//, ''), mono(400, 11), inner);
-  const qr = qrMatrix(url), QR = 120;
-  const nameH = nameLines.length * nameSize * 1.1 + 26;
-  const H_paper = exactH || 3000 + t.items.length * 80;
+  const H_paper = exactH || 2400 + t.items.length * 90;
   const H = H_paper + M * 2;
   const c = document.createElement('canvas'); c.width = W * SC; c.height = H * SC;
   const g = c.getContext('2d'); g.scale(SC, SC);
-  try { g.fontStretch = 'semi-condensed'; } catch {}
-  const bg = g.createRadialGradient(W / 2, 0, 40, W / 2, H * .4, H);
-  bg.addColorStop(0, '#f0ecee'); bg.addColorStop(1, '#d8d1d6');
+  // fondo con el color de la tienda
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, S.color); bg.addColorStop(1, '#14231b');
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  const x0 = M, y0 = M, x1 = M + PW, y1 = M + H_paper, tooth = 12, th = 7;
-  g.beginPath(); g.moveTo(x0, y0 + th);
-  for (let x = x0; x < x1; x += tooth) { g.lineTo(x + tooth / 2, y0); g.lineTo(Math.min(x + tooth, x1), y0 + th); }
-  g.lineTo(x1, y1 - th);
-  for (let x = x1; x > x0; x -= tooth) { g.lineTo(x - tooth / 2, y1); g.lineTo(Math.max(x - tooth, x0), y1 - th); }
-  g.closePath();
-  g.save(); g.shadowColor = 'rgba(40,20,40,.28)'; g.shadowBlur = 26; g.shadowOffsetY = 10; g.fillStyle = '#fdfdfb'; g.fill(); g.restore();
-  const L = x0 + PADX, R = x1 - PADX, CX = W / 2;
-  let y = y0 + 34;
-  const text = (str, x, yy, font, color = '#1b1b1b', align = 'left') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'alphabetic'; g.fillText(str, x, yy); };
-  const dash = (col = '#c4c0c0') => { y += 14; g.save(); g.strokeStyle = col; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); g.moveTo(L, y); g.lineTo(R, y); g.stroke(); g.restore(); y += 20; };
-  const rrect = (x, yy, w, h, r) => { g.beginPath(); g.moveTo(x + r, yy); g.arcTo(x + w, yy, x + w, yy + h, r); g.arcTo(x + w, yy + h, x, yy + h, r); g.arcTo(x, yy + h, x, yy, r); g.arcTo(x, yy, x + w, yy, r); g.closePath(); };
-
-  // cabecera del comercio
-  g.font = `900 26px "Archivo", system-ui, sans-serif`;
-  const sn = S.name.toUpperCase(), snW = g.measureText(sn).width, bw0 = 36, gap = 10, tot = bw0 + gap + snW;
-  if (badge) g.drawImage(badge, CX - tot / 2, y - 27, bw0, bw0);
-  text(sn, CX - tot / 2 + bw0 + gap, y, `900 26px "Archivo", system-ui, sans-serif`, S.color);
-  y += 30;
-  ['LISTA DE LA COMPRA', (t.place || 'Hecho en casa').toUpperCase(), 'TICKET Nº ' + ticketNo(t)].forEach(l => { text(l, CX, y, mono(400, 13), '#333', 'center'); y += 19; });
-  y += 14;
-  g.font = nameFont(nameSize);
-  const bw = Math.min(inner, Math.max(...nameLines.map(l => g.measureText(l).width)) + 44), bx = CX - bw / 2, by = y;
-  g.strokeStyle = '#1b1b1b'; g.lineWidth = 2; g.strokeRect(bx, by, bw, nameH - 8); g.lineWidth = 1; g.strokeRect(bx - 4, by - 4, bw + 8, nameH);
-  nameLines.forEach((l, i) => text(l, CX, by + 13 + nameSize * .86 + i * nameSize * 1.1, nameFont(nameSize), '#1b1b1b', 'center'));
-  y += nameH + 18;
-  text(fDate(t.created || Date.now()), CX, y, mono(500, 14), '#1b1b1b', 'center');
-  y += 10; dash(S.color);
-
-  if (!t.items.length) { text('Ticket vacío', CX, y + 10, mono(400, 13.5), '#8a8686', 'center'); y += 30; }
-  groups.forEach((gr, gi) => {
-    if (gi) y += 6;
-    const gc = gr.fav ? '#a87b00' : S.color;
-    text(`${gr.icon} ${gr.name.toUpperCase()}`, L, y + 6, mono(600, 11.5), gc);
+  [[.15, .08, 260, 'rgba(255,255,255,.18)'], [.9, .3, 220, 'rgba(255,181,71,.35)'], [.1, .85, 240, 'rgba(56,189,248,.22)']].forEach(([x, y, r, col]) => { const rg = g.createRadialGradient(W * x, H * y, 0, W * x, H * y, r); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  // marco de cristal y papel
+  rr(M - 10, M - 10, PW + 20, H_paper + 20, 30); g.fillStyle = 'rgba(255,255,255,.22)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.stroke();
+  g.save(); g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 24; g.shadowOffsetY = 8; rr(M, M, PW, H_paper, 22); g.fillStyle = '#fff'; g.fill(); g.restore();
+  const L = M + PX, R = M + PW - PX;
+  const txt = (s, x, y, font, col = '#14231b', al = 'left') => { g.font = font; g.fillStyle = col; g.textAlign = al; g.textBaseline = 'alphabetic'; g.fillText(s, x, y); };
+  let y = M + 30;
+  // cabecera
+  if (badge) g.drawImage(badge, L, y - 4, 46, 46);
+  txt(S.name.toUpperCase(), L + 58, y + 18, F(800, 23), S.color);
+  txt(t.place || 'Lista de la compra', L + 58, y + 38, F(500, 13), '#6b7a72');
+  txt('TICKET Nº ' + ticketNo(t), R, y + 14, F(500, 11.5, MONO), '#6b7a72', 'right');
+  txt(fDate(t.created || Date.now()), R, y + 32, F(500, 11.5, MONO), '#6b7a72', 'right');
+  y += 82;
+  txt(t.name || 'Ticket', L, y, F(800, 28)); txt(`${Mo.n} productos · ${Mo.units} uds.`, R, y, F(500, 11.5, MONO), '#6b7a72', 'right');
+  y += 18;
+  // chips
+  const cw = (inner - 16) / 3;
+  [['EN EL CARRO', Mo.got, false], ['FALTA', Mo.left, false], ['TOTAL ESTIMADO', Mo.total, true]].forEach(([lab, v, main], i) => {
+    const x = L + i * (cw + 8); rr(x, y, cw, 56, 14); g.fillStyle = main ? S.color : '#f3f6f4'; g.fill();
+    txt(lab, x + 12, y + 20, F(700, 10), main ? 'rgba(255,255,255,.8)' : '#6b7a72'); txt(eur(v), x + 12, y + 44, F(800, 19), main ? '#fff' : '#14231b');
+  });
+  y += 70;
+  const pct = Mo.total > 0 ? Mo.got / Mo.total : (Mo.n ? Mo.done / Mo.n : 0);
+  rr(L, y, inner, 8, 4); g.fillStyle = '#eef1ef'; g.fill(); if (pct > 0) { rr(L, y, Math.max(8, inner * pct), 8, 4); g.fillStyle = '#16a34a'; g.fill(); }
+  y += 24; txt(`${Mo.done} de ${Mo.n} cogidos`, L, y, F(500, 11), '#6b7a72'); if (Mo.total > 0) txt(`${Math.round(pct * 100)} % del gasto`, R, y, F(500, 11), '#6b7a72', 'right');
+  y += 10;
+  // productos
+  groups.forEach(gr => {
     y += 22;
+    const gc = gr.fav ? '#a87b00' : S.color;
+    const gsum = gr.items.reduce((a, i) => { const p = curPrice(i, t.store); return p == null ? a : a + p * (i.qty || 1); }, 0);
+    txt(`${gr.icon} ${gr.name.toUpperCase()}`, L, y, F(700, 11), gc);
+    g.font = F(700, 11); const gw = g.measureText(`${gr.icon} ${gr.name.toUpperCase()}`).width;
+    if (gsum > 0) txt(eur(gsum), R, y, F(600, 11, MONO), '#6b7a72', 'right');
+    g.fillStyle = '#e6ebe8'; g.fillRect(L + gw + 10, y - 4, inner - gw - (gsum > 0 ? 90 : 10), 1);
+    y += 10;
     gr.items.forEach(it => {
-      const lines = wrap(it.text, mono(500, 15), txtW), col = it.done ? '#c1121f' : '#1b1b1b';
-      const h = Math.max(PH, lines.length * 21) + 10, top = y;
-      // foto (marco dorado si es fijo)
-      const py = top + (h - 10 - PH) / 2;
-      g.save(); rrect(L, py, PH, PH, 7); g.fillStyle = '#f3f1ef'; g.fill(); g.clip();
+      const q = it.qty || 1, pr = curPrice(it, t.store), dl = priceDelta(it, t.store);
+      const lines = wrap(it.text, F(600, 15), nameW);
+      const h = Math.max(TH + 14, lines.length * 19 + 34), top = y, mid = top + h / 2;
+      // foto
+      const py = mid - TH / 2;
+      g.save(); rr(L, py, TH, TH, 10); g.fillStyle = it.fav ? '#fff9e6' : '#f6f4ef'; g.fill(); g.clip();
       const im = imgs.get(it.id);
-      if (im) g.drawImage(im, L, py, PH, PH); else { g.font = '20px sans-serif'; g.textAlign = 'center'; g.fillText(it.cn ? catIcon(it.cn) : '📝', L + PH / 2, py + PH / 2 + 7); }
+      if (im) g.drawImage(im, L + 2, py + 2, TH - 4, TH - 4); else { g.font = '22px sans-serif'; g.textAlign = 'center'; g.fillText(it.cn ? catIcon(it.cn) : '📝', L + TH / 2, py + TH / 2 + 8); }
       g.restore();
-      if (it.fav) { g.save(); rrect(L - 2, py - 2, PH + 4, PH + 4, 8); g.strokeStyle = '#d4a017'; g.lineWidth = 3; g.stroke(); g.restore(); text('★', L + PH - 2, py + 9, '700 12px sans-serif', '#d4a017'); }
-      const ty = top + (h - 10) / 2 - (lines.length - 1) * 10.5 + 5;
-      lines.forEach((l, i) => text(l, L + txtX, ty + i * 21, mono(500, 15), col));
-      text('x ' + (it.qty || 1), R, ty, mono(500, 15), col, 'right');
-      if (it.done) {
-        g.save(); g.strokeStyle = '#e5383b'; g.lineWidth = 2.8; g.lineCap = 'round';
-        lines.forEach((l, i) => { g.font = mono(500, 15); const my = ty - 5 + i * 21, ex = i ? L + txtX + g.measureText(l).width + 4 : R + 2; g.beginPath(); g.moveTo(L + txtX - 4, my + 1); g.lineTo(ex, my - 1); g.stroke(); });
-        g.restore();
-      }
+      if (it.done) { g.save(); rr(L, py, TH, TH, 10); g.fillStyle = 'rgba(255,255,255,.45)'; g.fill(); g.restore(); }
+      if (it.fav) { g.save(); rr(L - 2.5, py - 2.5, TH + 5, TH + 5, 12); g.strokeStyle = '#d4a017'; g.lineWidth = 3; g.stroke(); g.restore(); }
+      // nombre y meta
+      const ny = top + 22;
+      lines.forEach((l, i) => {
+        txt(l, L + nameX, ny + i * 19, F(600, 15), it.done ? '#9aa79f' : '#14231b');
+        if (it.done) { g.font = F(600, 15); const lw = g.measureText(l).width; g.save(); g.strokeStyle = '#e5383b'; g.lineWidth = 2; g.beginPath(); g.moveTo(L + nameX - 2, ny + i * 19 - 5); g.lineTo(L + nameX + lw + 2, ny + i * 19 - 5); g.stroke(); g.restore(); }
+      });
+      let mx = L + nameX; const my = ny + lines.length * 19 + 2;
+      const pk = it.pk || packOf(it, t.store) || '';
+      if (pk) { txt(pk, mx, my, F(500, 11.5), '#7a877f'); g.font = F(500, 11.5); mx += g.measureText(pk).width + 8; }
+      const pill = (s, bgc, fg) => { g.font = F(700, 11); const w = g.measureText(s).width + 12; rr(mx, my - 12, w, 17, 6); g.fillStyle = bgc; g.fill(); txt(s, mx + 6, my + 1, F(700, 11), fg); mx += w + 6; };
+      pill(pr == null ? 'Sin precio' : eur(pr), pr == null ? '#e7ebe8' : '#ff8a3d', pr == null ? '#7a877f' : '#fff');
+      if (dl) pill(`${dl > 0 ? '▲' : '▼'} ${eur(Math.abs(dl))}`, dl > 0 ? '#fdeceb' : '#e7f6ec', dl > 0 ? '#c1121f' : '#15803d');
+      // suma y círculo
+      const sx = R - ckW - 10;
+      txt(pr == null ? '—' : eur(pr * q), sx, mid + (q > 1 ? 0 : 5), F(600, 15, MONO), it.done ? '#9aa79f' : '#14231b', 'right');
+      if (q > 1) txt(pr == null ? `${q} uds.` : `${q} × ${eur(pr)}`, sx, mid + 16, F(500, 10.5), '#8a968f', 'right');
+      g.beginPath(); g.arc(R - ckW / 2, mid, 11, 0, Math.PI * 2);
+      if (it.done) { g.fillStyle = '#16a34a'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2.6; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(R - ckW / 2 - 5, mid); g.lineTo(R - ckW / 2 - 1, mid + 4); g.lineTo(R - ckW / 2 + 6, mid - 4); g.stroke(); }
+      else { g.strokeStyle = '#9aa79f'; g.lineWidth = 1.8; g.stroke(); }
       y += h;
+      g.fillStyle = '#f1f3f2'; g.fillRect(L + nameX, y - 1, inner - nameX, 1);
     });
   });
-  dash(S.color);
-  const row = (a, b, bold) => { text(a, L, y, mono(bold ? 600 : 400, bold ? 15 : 14), bold ? S.color : '#1b1b1b'); text(b, R, y, mono(bold ? 600 : 400, bold ? 15 : 14), '#1b1b1b', 'right'); y += 24; };
-  row('TOTAL:', `${s.n} ${s.n === 1 ? 'ARTÍCULO' : 'ARTÍCULOS'}`, true);
-  row('Unidades', String(s.units));
-  row('Cogidos', `${s.done} / ${s.n}`);
-  row('Fijos ⭐', String(t.items.filter(i => i.fav).length));
-  row('Estado:', s.complete ? 'COMPLETADO' : s.n ? 'PENDIENTE' : 'VACÍO');
-  row('INV. ' + ticketNo(t).slice(1), 'ACT. ' + fTime(t.updated || t.created || Date.now()));
-  y -= 10; dash(S.color);
-  noteLines.forEach(l => { text(l, CX, y + 4, mono(400, 13.5), '#333', 'center'); y += 20; });
-  y += 10;
-  if (qr) { const n = qr.length, cell = QR / n, qx = CX - QR / 2; g.fillStyle = '#111'; qr.forEach((r, yy) => r.forEach((on, xx) => { if (on) g.fillRect(qx + xx * cell, y + yy * cell, cell + .3, cell + .3); })); y += QR + 22; }
-  urlLines.forEach(l => { text(l, CX, y, mono(400, 11), '#777', 'center'); y += 15; });
-  y += 12;
-  g.save(); try { g.letterSpacing = '2px'; } catch {}
-  text('HECHO POR @BYALVARO__', CX, y, mono(500, 11), '#999', 'center');
-  g.restore();
-  const used = y + 28 - y0;
+  // totales
+  y += 18; g.save(); g.strokeStyle = '#d5ddd8'; g.setLineDash([6, 5]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(L, y); g.lineTo(R, y); g.stroke(); g.restore();
+  y += 26;
+  [['Productos con precio', String(Mo.priced)], ['Ya en el carro', eur(Mo.got)], ['Pendiente', eur(Mo.left)]].forEach(([a, b]) => { txt(a, L, y, F(500, 13), '#4d5c54'); txt(b, R, y, F(600, 13, MONO), '#14231b', 'right'); y += 22; });
+  y += 4;
+  const gg = g.createLinearGradient(L, y, R, y + 64); gg.addColorStop(0, S.color); gg.addColorStop(1, '#0f8a52');
+  rr(L, y, inner, 64, 16); g.fillStyle = gg; g.fill();
+  txt('TOTAL ESTIMADO', L + 18, y + 28, F(700, 12), 'rgba(255,255,255,.9)'); txt('IVA incluido', L + 18, y + 46, F(400, 11), 'rgba(255,255,255,.75)');
+  txt(eur(Mo.total), R - 18, y + 42, F(800, 28), '#fff', 'right');
+  y += 84;
+  if (t.note) { wrap(t.note, F(500, 13), inner).forEach(l => { txt(l, L, y, F(500, 13), '#33443b'); y += 18; }); y += 8; }
+  const qr = qrMatrix(ticketUrl(t));
+  if (qr) { const QS = 92, n = qr.length, cell = QS / n; g.fillStyle = '#14231b'; qr.forEach((r, yy) => r.forEach((on, xx) => { if (on) g.fillRect(L + xx * cell, y + yy * cell, cell + .3, cell + .3); })); }
+  txt('Escanea para abrir esta lista', L + 108, y + 22, F(700, 13)); txt('en cualquier dispositivo.', L + 108, y + 40, F(400, 12), '#6b7a72');
+  const C = catOf(t.store);
+  if (C && C.state === 'ok' && C.data.updated) txt(`Precios actualizados el ${fDay(Date.parse(C.data.updated))}.`, L + 108, y + 58, F(400, 12), '#6b7a72');
+  g.save(); try { g.letterSpacing = '2px'; } catch {} txt('HECHO POR @BYALVARO__', L + 108, y + 82, F(600, 10, MONO), '#9aa79f'); g.restore();
+  y += 104;
+  const used = y - M + 14;
   return exactH ? c : drawTicket(t, S, badge, imgs, Math.ceil(used));
 }
 

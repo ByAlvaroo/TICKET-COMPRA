@@ -8,11 +8,13 @@ Listas de la compra con forma de ticket, **por comercio** (de momento Mercadona)
 
 - **Inicio:** eliges comercio (Mercadona) o creas **tu propia tienda o lista** con «+ Nueva tienda o lista»: le pones el nombre que quieras (mercado, farmacia…) y un color. Se crea en blanco y puedes añadir productos del catálogo o a mano. Con el lápiz de su tarjeta la renombras o la eliminas.
 - **Categorías y buscador:** todas las categorías y productos de Mercadona, con foto. Pulsa **+** para añadirlo y ajusta la cantidad con las flechas ‹ ›.
-- **Ticket con estilo Mercadona:** verde, agrupado por categorías en el orden de la tienda.
+- **Ticket con precios:** cada producto muestra su precio (píldora naranja), lo que suma según la cantidad y si ha subido ▲ o bajado ▼. Arriba: lo que llevas en el carro, lo que falta y el **total estimado**, con barra de progreso. Agrupado por categorías con el total de cada una.
+- **Estilo cristal líquido:** barras y paneles translúcidos sobre un fondo con el color de cada tienda.
+- **Resumen:** pestaña con el total, lo que llevas, lo más caro, el precio medio, los cambios de precio y lo **gastado por semana** (se suma lo que marcas como cogido).
 - **Fijos ⭐:** toca la **foto** de un producto en el ticket. Queda con marco dorado, siempre arriba y **nunca se borra** (los de todas las semanas).
-- **Tachar:** toca el producto. Los tachados se **borran solos** a las 24 h (se cambia en ⚙ Ajustes: al momento, 1 h, 6 h, 12 h, 24 h, 3 días, 1 semana o nunca). Los fijos no se borran: se destachan solos para la próxima compra.
+- **Marcar:** toca el producto o su círculo (se pone en verde y se tacha). Los tachados se **borran solos** a las 24 h (se cambia en ⚙ Ajustes: al momento, 1 h, 6 h, 12 h, 24 h, 3 días, 1 semana o nunca). Los fijos no se borran: se destachan solos para la próxima compra.
 - **+ Añadir producto que no está en Mercadona:** debajo de la lista, para cosas a mano (`2 velas, papel regalo`).
-- **Cantidad en el ticket:** toca «x 2» para cambiarla.
+- **Cantidad en el ticket:** toca el precio de la derecha para cambiarla.
 - **Borrar:** desliza a la izquierda (móvil) o la ✕ (PC).
 - **Descargar imagen**, **compartir enlace** y QR que abre ese ticket.
 - **Sin conexión:** los cambios se guardan en el móvil y se suben al volver la cobertura.
@@ -30,9 +32,9 @@ El catálogo lo descarga tu propio repo con una GitHub Action:
 
 1. En el repo ve a **Actions**. Si pide activar los workflows, acéptalo.
 2. Elige **«Actualizar catálogo de Mercadona»** → **Run workflow**.
-3. En unos 3-5 minutos se crea `catalog/mercadona.json` con todas las categorías y productos.
+3. En unos 3-5 minutos se crea `catalog/mercadona.json` con todas las categorías, productos y precios.
 
-Después se actualiza **solo cada lunes**. También puedes lanzarlo desde la app (⚙ Ajustes → *Actualizar catálogo ahora*) si el token tiene permiso de Actions.
+Después se actualiza **sola cada día** (con los precios del día y el precio anterior si ha cambiado). También puedes lanzarlo desde la app (⚙ Ajustes → *Actualizar catálogo ahora*) si el token tiene permiso de Actions.
 
 El almacén por defecto es `vlc1` (Valencia). Para otra zona cambia `MERCADONA_WH` en `.github/workflows/catalogo.yml` (por ejemplo `mad1` o `bcn1`).
 

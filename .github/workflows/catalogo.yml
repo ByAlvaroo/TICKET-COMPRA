@@ -3,7 +3,7 @@ name: Actualizar catálogo de Mercadona
 on:
   workflow_dispatch:          # botón "Run workflow" (o desde la app)
   schedule:
-    - cron: '17 4 * * 1'      # cada lunes a las 5:17 (hora peninsular)
+    - cron: '17 4 * * *'      # cada día a las 5:17 (hora peninsular) para tener los precios al día
   push:
     paths:
       - 'scripts/actualizar-catalogo.mjs'
@@ -35,6 +35,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "El catálogo no ha cambiado."
           else
-            git commit -m "Catálogo de Mercadona actualizado"
+            git commit -m "Catálogo y precios de Mercadona actualizados"
             git push
           fi

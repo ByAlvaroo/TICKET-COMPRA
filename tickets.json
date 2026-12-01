@@ -7,13 +7,13 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796103930112,
+   "updated": 1796103933011,
    "items": [
     {
      "id": "p35774",
      "pid": "35774",
      "text": "Preparado de carne picada pollo",
-     "qty": 2,
+     "qty": 3,
      "done": false,
      "cat": "3",
      "cn": "Carne",

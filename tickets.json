@@ -7,7 +7,7 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796492669290,
+   "updated": 1796492779570,
    "items": [
     {
      "id": "p35774",
@@ -53,12 +53,13 @@
      "pid": "9664",
      "text": "3 Bocadillos",
      "qty": 1,
-     "done": false,
+     "done": true,
      "cat": "5",
      "cn": "Panadería y pastelería",
      "t": "https://prod-mercadona.imgix.net/images/00cb2b3410317555d4d56752c7e0beef.jpg?fit=crop&h=200&w=200",
      "pk": "Bolsa",
-     "pr": 1.04
+     "pr": 1.04,
+     "doneAt": 1796492778964
     },
     {
      "id": "p59124",
@@ -160,7 +161,7 @@
  "stores": [],
  "history": {
   "mercadona": {
-   "2026-11-30": 28.87
+   "2026-11-30": 29.91
   }
  }
 }

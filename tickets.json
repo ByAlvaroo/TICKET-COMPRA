@@ -7,7 +7,7 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796488878394,
+   "updated": 1796488881822,
    "items": [
     {
      "id": "p35774",
@@ -92,18 +92,6 @@
      "t": "https://prod-mercadona.imgix.net/images/ccb2b42ba2bb6a7b692dac6101074709.jpg?fit=crop&h=200&w=200",
      "pk": "Pieza",
      "pr": 0.53
-    },
-    {
-     "id": "p63653",
-     "pid": "63653",
-     "text": "Pizza carbonara Hacendado",
-     "qty": 1,
-     "done": false,
-     "cat": "16",
-     "cn": "Pizzas y platos preparados",
-     "t": "https://prod-mercadona.imgix.net/images/92d2bd6f283f29e2729ac3deab28fd79.jpg?fit=crop&h=200&w=200",
-     "pk": "",
-     "pr": 2.9
     }
    ],
    "store": "mercadona"

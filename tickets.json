@@ -7,7 +7,7 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796488881822,
+   "updated": 1796489007333,
    "items": [
     {
      "id": "p35774",
@@ -92,6 +92,18 @@
      "t": "https://prod-mercadona.imgix.net/images/ccb2b42ba2bb6a7b692dac6101074709.jpg?fit=crop&h=200&w=200",
      "pk": "Pieza",
      "pr": 0.53
+    },
+    {
+     "id": "p63503",
+     "pid": "63503",
+     "text": "Pizza romana Hacendado con champiñones salteados",
+     "qty": 1,
+     "done": false,
+     "cat": "16",
+     "cn": "Pizzas y platos preparados",
+     "t": "https://prod-mercadona.imgix.net/images/cd305747ee387d9449e23ea49ffb7609.jpg?fit=crop&h=200&w=200",
+     "pk": "",
+     "pr": 2.9
     }
    ],
    "store": "mercadona"

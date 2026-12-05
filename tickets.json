@@ -7,7 +7,7 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796492523896,
+   "updated": 1796492669290,
    "items": [
     {
      "id": "p35774",
@@ -40,12 +40,13 @@
      "pid": "10722",
      "text": "Leche semidesnatada sin lactosa Hacendado",
      "qty": 1,
-     "done": false,
+     "done": true,
      "cat": "6",
      "cn": "Huevos, leche y mantequilla",
      "t": "https://prod-mercadona.imgix.net/images/0a223f379a6d628804b8043f48320fc6.jpg?fit=crop&h=200&w=200",
      "pk": "Brik",
-     "pr": 0.94
+     "pr": 0.94,
+     "doneAt": 1796492668685
     },
     {
      "id": "p9664",
@@ -159,7 +160,7 @@
  "stores": [],
  "history": {
   "mercadona": {
-   "2026-11-30": 27.93
+   "2026-11-30": 28.87
   }
  }
 }

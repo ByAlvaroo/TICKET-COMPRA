@@ -7,7 +7,7 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796492368493,
+   "updated": 1796492496061,
    "items": [
     {
      "id": "p35774",
@@ -27,12 +27,13 @@
      "pid": "11171",
      "text": "Café molido fuerte Hacendado",
      "qty": 1,
-     "done": false,
+     "done": true,
      "cat": "8",
      "cn": "Cacao, café e infusiones",
      "t": "https://prod-mercadona.imgix.net/images/d7993d45fdf4793cc51fbe8461f526ae.jpg?fit=crop&h=200&w=200",
      "pk": "Paquete",
-     "pr": 2.5
+     "pr": 2.5,
+     "doneAt": 1796492495455
     },
     {
      "id": "p10722",
@@ -157,7 +158,7 @@
  "stores": [],
  "history": {
   "mercadona": {
-   "2026-11-30": 24.9
+   "2026-11-30": 27.4
   }
  }
 }

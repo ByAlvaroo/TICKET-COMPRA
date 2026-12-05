@@ -7,7 +7,7 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796489161249,
+   "updated": 1796489168364,
    "items": [
     {
      "id": "p35774",
@@ -116,6 +116,18 @@
      "t": "https://prod-mercadona.imgix.net/images/9dda3892b59488c31d4fc1b8f296fd7f.jpg?fit=crop&h=200&w=200",
      "pk": "Tarrina",
      "pr": 1.75
+    },
+    {
+     "id": "p52409",
+     "pid": "52409",
+     "text": "Queso fresco Burgos desnatado 0% MG Hacendado",
+     "qty": 1,
+     "done": false,
+     "cat": "4",
+     "cn": "Charcutería y quesos",
+     "t": "https://prod-mercadona.imgix.net/images/dcabfcce232c97690046b09ca74f58fd.jpg?fit=crop&h=200&w=200",
+     "pk": "",
+     "pr": 1.15
     }
    ],
    "store": "mercadona"

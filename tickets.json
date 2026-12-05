@@ -7,7 +7,7 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796492496061,
+   "updated": 1796492523896,
    "items": [
     {
      "id": "p35774",
@@ -90,12 +90,13 @@
      "pid": "69937",
      "text": "Tomate ensalada",
      "qty": 1,
-     "done": false,
+     "done": true,
      "cat": "1",
      "cn": "Fruta y verdura",
      "t": "https://prod-mercadona.imgix.net/images/ccb2b42ba2bb6a7b692dac6101074709.jpg?fit=crop&h=200&w=200",
      "pk": "Pieza",
-     "pr": 0.53
+     "pr": 0.53,
+     "doneAt": 1796492523291
     },
     {
      "id": "p63503",
@@ -158,7 +159,7 @@
  "stores": [],
  "history": {
   "mercadona": {
-   "2026-11-30": 27.4
+   "2026-11-30": 27.93
   }
  }
 }

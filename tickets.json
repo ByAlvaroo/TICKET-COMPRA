@@ -7,7 +7,7 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796489168364,
+   "updated": 1796489169933,
    "items": [
     {
      "id": "p35774",
@@ -118,16 +118,16 @@
      "pr": 1.75
     },
     {
-     "id": "p52409",
-     "pid": "52409",
-     "text": "Queso fresco Burgos desnatado 0% MG Hacendado",
+     "id": "p50401",
+     "pid": "50401",
+     "text": "Queso fresco servilleta tradicional de vaca Hacendado",
      "qty": 1,
      "done": false,
      "cat": "4",
      "cn": "Charcutería y quesos",
-     "t": "https://prod-mercadona.imgix.net/images/dcabfcce232c97690046b09ca74f58fd.jpg?fit=crop&h=200&w=200",
-     "pk": "",
-     "pr": 1.15
+     "t": "https://prod-mercadona.imgix.net/images/fb685671e9adb0f00c699c00d98c8ab9.jpeg?fit=crop&h=200&w=200",
+     "pk": "Tarrina",
+     "pr": 2.4
     }
    ],
    "store": "mercadona"

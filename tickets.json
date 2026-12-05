@@ -7,7 +7,7 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796489007333,
+   "updated": 1796489161249,
    "items": [
     {
      "id": "p35774",
@@ -104,6 +104,18 @@
      "t": "https://prod-mercadona.imgix.net/images/cd305747ee387d9449e23ea49ffb7609.jpg?fit=crop&h=200&w=200",
      "pk": "",
      "pr": 2.9
+    },
+    {
+     "id": "p51181",
+     "pid": "51181",
+     "text": "Crema de queso camembert Hacendado",
+     "qty": 1,
+     "done": false,
+     "cat": "4",
+     "cn": "Charcutería y quesos",
+     "t": "https://prod-mercadona.imgix.net/images/9dda3892b59488c31d4fc1b8f296fd7f.jpg?fit=crop&h=200&w=200",
+     "pk": "Tarrina",
+     "pr": 1.75
     }
    ],
    "store": "mercadona"

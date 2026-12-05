@@ -7,7 +7,7 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796489169933,
+   "updated": 1796489194104,
    "items": [
     {
      "id": "p35774",
@@ -128,6 +128,18 @@
      "t": "https://prod-mercadona.imgix.net/images/fb685671e9adb0f00c699c00d98c8ab9.jpeg?fit=crop&h=200&w=200",
      "pk": "Tarrina",
      "pr": 2.4
+    },
+    {
+     "id": "p86832",
+     "pid": "86832",
+     "text": "Regañá artesana Hacendado",
+     "qty": 1,
+     "done": false,
+     "cat": "5",
+     "cn": "Panadería y pastelería",
+     "t": "https://prod-mercadona.imgix.net/images/58c8ab616334a7f5dc14c12451ddc4ed.jpg?fit=crop&h=200&w=200",
+     "pk": "Paquete",
+     "pr": 1.5
     }
    ],
    "store": "mercadona"

@@ -7,7 +7,7 @@
    "place": "MERCADONA",
    "note": "",
    "created": 1795796251672,
-   "updated": 1796488490379,
+   "updated": 1796488565551,
    "items": [
     {
      "id": "p35774",
@@ -44,6 +44,18 @@
      "t": "https://prod-mercadona.imgix.net/images/0a223f379a6d628804b8043f48320fc6.jpg?fit=crop&h=200&w=200",
      "pk": "Brik",
      "pr": 0.94
+    },
+    {
+     "id": "p9664",
+     "pid": "9664",
+     "text": "3 Bocadillos",
+     "qty": 1,
+     "done": false,
+     "cat": "5",
+     "cn": "Panadería y pastelería",
+     "t": "https://prod-mercadona.imgix.net/images/00cb2b3410317555d4d56752c7e0beef.jpg?fit=crop&h=200&w=200",
+     "pk": "Bolsa",
+     "pr": 1.04
     }
    ],
    "store": "mercadona"
